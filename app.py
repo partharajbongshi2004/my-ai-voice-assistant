@@ -13,7 +13,6 @@ GEMINI_API_KEY = st.secrets.get("GEMINI_API_KEY", "")
 OPENAI_API_KEY = st.secrets.get("OPENAI_API_KEY", "")
 APP_ACCESS_PIN = str(st.secrets.get("APP_ACCESS_PIN", "12345678"))
 
-# ৮ ডিজিটের মাস্টার পাসওয়ার্ড গেট (Security Lock)
 if "pin_verified" not in st.session_state:
     st.session_state.pin_verified = False
 
@@ -22,15 +21,15 @@ if st.query_params.get("owner") == "partha":
 
 if not st.session_state.pin_verified:
     st.title("🔒 My AI Voice Assistant")
-    st.write("অ্যাপটি ব্যবহার করতে ৮ ডিজিটের অনুমোদিত পাসওয়ার্ড দিন।")
+    st.write("Please enter the 8-digit authorized access PIN to continue.")
     with st.form("pin_gate_form"):
-        entered_pin = st.text_input("৮ ডিজিটের পাসওয়ার্ড (8-Digit PIN)", type="password", max_chars=8)
-        if st.form_submit_button("প্রবেশ করুন"):
+        entered_pin = st.text_input("8-Digit Access PIN", type="password", max_chars=8)
+        if st.form_submit_button("Unlock"):
             if entered_pin == APP_ACCESS_PIN:
                 st.session_state.pin_verified = True
                 st.rerun()
             else:
-                st.error("❌ ভুল পাসওয়ার্ড! সঠিক ৮ ডিজিটের কোড দিন।")
+                st.error("❌ Invalid PIN! Please enter the correct 8-digit code.")
     st.stop()
 
 @st.cache_resource
@@ -45,10 +44,11 @@ supabase, gemini_client, openai_client = init_clients()
 if "user" not in st.session_state:
     st.session_state.user = None
 
+# English সবার উপরে (Default হিসেবে সেট করা)
 LANGUAGES = {
-    "🇧🇩 বাংলা (Bengali)": ("bn", "Bengali"),
+    "🇺🇸 English (Global - Default)": ("en", "English"),
     "🇧🇷 Português (Portuguese - Brazil/Portugal)": ("pt", "Portuguese"),
-    "🇺🇸 English (Global)": ("en", "English"),
+    "🇧🇩 বাংলা (Bengali)": ("bn", "Bengali"),
     "🇮🇳 हिन्दी (Hindi)": ("hi", "Hindi"),
     "🇮🇳 മലയാളം (Malayalam)": ("ml", "Malayalam"),
     "🇮🇳 தமிழ் (Tamil)": ("ta", "Tamil"),
@@ -86,11 +86,11 @@ LANGUAGES = {
 col_title, col_settings = st.columns([8, 2])
 with col_settings:
     with st.popover("⚙️ ⋮"):
-        st.markdown("### 🌐 ভাষা (Language)")
-        selected_lang_label = st.selectbox("আপনার ভাষা বেছে নিন:", options=list(LANGUAGES.keys()), index=0)
+        st.markdown("### 🌐 Voice Language")
+        selected_lang_label = st.selectbox("Select your language:", options=list(LANGUAGES.keys()), index=0)
         if st.session_state.user:
             st.divider()
-            if st.button("🚪 লগ-আউট (Logout)"):
+            if st.button("🚪 Logout"):
                 supabase.auth.sign_out()
                 st.session_state.user = None
                 st.rerun()
@@ -105,7 +105,7 @@ def speak_text(text, tld_lang_code):
         audio_fp.seek(0)
         st.audio(audio_fp, format="audio/mp3", autoplay=True)
     except Exception:
-        st.warning("ভয়েস প্লে করতে সাময়িক সমস্যা হয়েছে, তবে উত্তর নিচে লেখা আছে।")
+        st.warning("Audio playback unavailable, please see the text response below.")
 
 def process_voice_with_failover(audio_bytes, ai_name, instructions, target_lang_name):
     system_prompt = f"""
@@ -146,42 +146,42 @@ def process_voice_with_failover(audio_bytes, ai_name, instructions, target_lang_
             return f"Server error: {str(e)}", "Error"
 
     return "API Key missing!", "None"
-if not supabase:
-    st.error("Supabase কানেক্ট করা হয়নি! Streamlit Secrets-এ চাবি বসান।")
+    if not supabase:
+    st.error("Supabase is not connected! Please configure your keys in Streamlit Secrets.")
     st.stop()
 
 if not st.session_state.user:
     with col_title:
         st.title("🎙️ My AI Voice Assistant")
-    st.write("আপনার নিজস্ব ভয়েস অ্যাসিস্ট্যান্ট ব্যবহার করতে লগইন বা নতুন অ্যাকাউন্ট খুলুন।")
+    st.write("Sign in or create an account to set up your custom voice AI assistant.")
     
-    tab1, tab2 = st.tabs(["🔑 লগইন (Login)", "✨ নতুন অ্যাকাউন্ট (Sign Up)"])
+    tab1, tab2 = st.tabs(["🔑 Login", "✨ Sign Up"])
     
     with tab1:
         with st.form("login_form"):
-            email = st.text_input("ইমেইল (Email)")
-            password = st.text_input("পাসওয়ার্ড (Password)", type="password")
-            if st.form_submit_button("লগইন করুন"):
+            email = st.text_input("Email Address")
+            password = st.text_input("Password", type="password")
+            if st.form_submit_button("Login"):
                 try:
                     res = supabase.auth.sign_in_with_password({"email": email, "password": password})
                     st.session_state.user = res.user
                     st.rerun()
                 except Exception as e:
-                    st.error(f"লগইন ব্যর্থ হয়েছে: {e}")
+                    st.error(f"Login failed: {e}")
 
     with tab2:
         with st.form("signup_form"):
-            new_email = st.text_input("আপনার ইমেইল দিন")
-            new_password = st.text_input("নতুন পাসওয়ার্ড দিন (কমপক্ষে ৬ অক্ষর)", type="password")
-            if st.form_submit_button("অ্যাকাউন্ট তৈরি করুন"):
+            new_email = st.text_input("Enter your Email")
+            new_password = st.text_input("Create a Password (min 6 characters)", type="password")
+            if st.form_submit_button("Create Account"):
                 try:
                     res = supabase.auth.sign_up({"email": new_email, "password": new_password})
                     if res.user:
                         st.session_state.user = res.user
-                        st.success("অ্যাকাউন্ট তৈরি হয়েছে!")
+                        st.success("Account created successfully!")
                         st.rerun()
                 except Exception as e:
-                    st.error(f"সমস্যা হয়েছে: {e}")
+                    st.error(f"Sign up error: {e}")
 
 else:
     user_id = st.session_state.user.id
@@ -193,19 +193,19 @@ else:
         with col_title:
             st.title(f"🎙️ {config['ai_name']}")
         
-        st.caption(f"🌐 ভাষা: *{selected_lang_label}* | কাজ: {config['instructions']}")
+        st.caption(f"🌐 Active Language: *{selected_lang_label}* | Role: {config['instructions']}")
         if config.get("external_link"):
-            st.info(f"🔗 কানেক্টেড লিংক: {config['external_link']}")
+            st.info(f"🔗 Connected System / Sheet: {config['external_link']}")
 
-        audio_value = st.audio_input("কথা বলতে মাইক বাটনে চাপ দিন / Tap mic to speak")
+        audio_value = st.audio_input("Tap the microphone to speak")
         if audio_value:
-            with st.spinner("শুনছি এবং হিসাব করছি..."):
+            with st.spinner("Listening and processing..."):
                 audio_bytes = audio_value.read()
                 reply, active_engine = process_voice_with_failover(
                     audio_bytes, config['ai_name'], config['instructions'], lang_name
                 )
                 st.success(reply)
-                st.caption(f"⚡ সার্ভার: {active_engine} | ভাষা: {lang_name}")
+                st.caption(f"⚡ Engine: {active_engine} | Language: {lang_name}")
                 speak_text(reply, lang_code)
                 
                 if active_engine in ["Gemini", "OpenAI"]:
@@ -216,19 +216,19 @@ else:
 
     else:
         with col_title:
-            st.title("🤖 আপনার AI সেটআপ করুন")
-        st.info("একবার সেটআপ করলেই আপনার ইমেইলের সাথে এটি স্থায়ীভাবে যুক্ত হয়ে যাবে।")
+            st.title("🤖 Configure Your Voice AI")
+        st.info("Set up your AI once, and it will stay linked to your account permanently.")
 
         with st.form("setup_ai_form"):
-            ai_name = st.text_input("১. আপনার AI-এর নাম দিন (যেমন: Tuni)", placeholder="Tuni")
+            ai_name = st.text_input("1. Name your AI Assistant (e.g., Tuni)", placeholder="Tuni")
             instructions = st.text_area(
-                "২. AI কী কাজ করবে তা সুন্দর করে লিখুন",
-                placeholder="যেমন: তুমি আমার কাপড়ের দোকানের হিসাবরক্ষক। পণ্যের কোড ও দাম শুনে বিল যোগ করবে এবং দিনশেষে মোট বিক্রি জানাবে।"
+                "2. Describe what your AI should do",
+                placeholder="Example: You are my clothing store accountant. Listen to item codes and prices, add them to the bill, and tell me the total sales."
             )
-            external_link = st.text_input("৩. আপনার সফটওয়্যার বা Google Sheet লিংক (ঐচ্ছিক)")
-            if st.form_submit_button("✅ সেভ করুন ও চালু করুন"):
+            external_link = st.text_input("3. External Software or Google Sheet Link (Optional)", placeholder="https://...")
+            if st.form_submit_button("✅ Save & Launch Assistant"):
                 if not ai_name or not instructions:
-                    st.warning("AI-এর নাম এবং কাজের ধরন অবশ্যই লিখুন।")
+                    st.warning("Please enter both the AI name and instructions.")
                 else:
                     supabase.table("ai_configs").insert({
                         "user_id": user_id,
