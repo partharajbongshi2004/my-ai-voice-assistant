@@ -146,7 +146,7 @@ def process_voice_with_failover(audio_bytes, ai_name, instructions, target_lang_
             return f"Server error: {str(e)}", "Error"
 
     return "API Key missing!", "None"
-  if not supabase:
+if not supabase:
     st.error("Supabase কানেক্ট করা হয়নি! Streamlit Secrets-এ চাবি বসান।")
     st.stop()
 
